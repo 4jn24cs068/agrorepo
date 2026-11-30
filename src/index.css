@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #F5F8F5;
+    color: #0F172A;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle architectural grid backdrop for hero & botanical slots */
+.agri-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(20, 83, 45, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 83, 45, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Leaflet map container integration */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ================================================================
+   AGRICONNECT AI — SPATIAL UI THEME
+   Immersive midnight canvas, translucent surfaces and luminous accents.
+   This layer intentionally changes presentation only; app logic is untouched.
+   ================================================================ */
+:root {
+  color-scheme: dark;
+  --spatial-bg: #07131b;
+  --spatial-panel: rgba(17, 34, 43, .72);
+  --spatial-panel-strong: rgba(19, 41, 49, .92);
+  --spatial-border: rgba(148, 207, 199, .16);
+  --spatial-text: #e8f5f2;
+  --spatial-muted: #9bb5b5;
+  --spatial-green: #73f0b1;
+  --spatial-cyan: #6ce5ed;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+html {
+  background: var(--spatial-bg) !important;
+  color: var(--spatial-text) !important;
+}
+body {
+  color: var(--spatial-text) !important;
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(26, 122, 105, .22), transparent 34%),
+    radial-gradient(ellipse at 88% 14%, rgba(33, 108, 142, .20), transparent 32%),
+    radial-gradient(ellipse at 52% 100%, rgba(33, 91, 79, .17), transparent 42%),
+    linear-gradient(145deg, #07131b 0%, #0a1b24 48%, #07141c 100%) !important;
+  background-attachment: fixed !important;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+::selection { background: rgba(115, 240, 177, .3) !important; color: #f4fffb !important; }
+
+/* Subtle spatial star-grid atmosphere */
+#root { position: relative; isolation: isolate; }
+#root::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .22;
+  background-image: radial-gradient(rgba(180, 236, 224, .55) .7px, transparent .7px);
+  background-size: 30px 30px;
+  mask-image: linear-gradient(to bottom, black, transparent 92%);
+}
+
+/* Replace the legacy light canvas and white surfaces with layered glass. */
+[class*="bg-[#F5F8F5]"], [class*="bg-[#F8FAF8]"], [class*="bg-slate-50"] {
+  background-color: rgba(13, 30, 38, .72) !important;
+}
+[class*="bg-white"] {
+  background: linear-gradient(145deg, rgba(25, 48, 56, .88), rgba(12, 29, 37, .82)) !important;
+}
+[class*="rounded-xl"][class*="bg-white"],
+[class*="rounded-2xl"][class*="bg-white"],
+[class*="rounded-lg"][class*="bg-white"] {
+  border-color: var(--spatial-border) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .20), inset 0 1px 0 rgba(220, 255, 246, .055) !important;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+[class*="border-slate-200"], [class*="border-slate-100"], [class*="border-emerald-900"] {
+  border-color: var(--spatial-border) !important;
+}
+[class*="divide-slate-100"] > :not([hidden]) ~ :not([hidden]),
+[class*="divide-y"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(148, 207, 199, .12) !important;
+}
+
+/* Typography: keep hierarchy while shifting the palette to cool ivory. */
+[class*="text-slate-900"], [class*="text-slate-800"], [class*="text-gray-900"] {
+  color: #edf8f5 !important;
+}
+[class*="text-slate-700"], [class*="text-slate-600"], [class*="text-slate-500"],
+[class*="text-gray-700"], [class*="text-gray-600"], [class*="text-gray-500"] {
+  color: #a9c0bf !important;
+}
+[class*="text-emerald-900"], [class*="text-emerald-800"], [class*="text-emerald-700"] {
+  color: var(--spatial-green) !important;
+}
+[class*="text-emerald-100"], [class*="text-emerald-50"] { color: #d7f7eb !important; }
+
+/* Spatial navigation shell */
+aside[class*="bg-[#0F291E]"], aside {
+  background: linear-gradient(180deg, rgba(7, 25, 31, .98), rgba(8, 30, 34, .96)) !important;
+  border-right: 1px solid rgba(108, 229, 237, .14);
+  box-shadow: 16px 0 50px rgba(0, 0, 0, .22);
+  backdrop-filter: blur(24px);
+}
+header[class*="bg-white"] {
+  background: rgba(8, 24, 32, .82) !important;
+  border-bottom-color: rgba(148, 207, 199, .15) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+}
+nav a[class*="rounded-lg"] {
+  border: 1px solid transparent;
+  transition: all .22s ease !important;
+}
+nav a[class*="rounded-lg"]:hover {
+  background: rgba(115, 240, 177, .09) !important;
+  border-color: rgba(115, 240, 177, .18) !important;
+  transform: translateX(3px);
+}
+nav a[class*="bg-emerald-600"] {
+  background: linear-gradient(110deg, rgba(34, 166, 125, .92), rgba(27, 131, 145, .92)) !important;
+  box-shadow: 0 8px 26px rgba(43, 205, 157, .19), inset 0 1px 0 rgba(255,255,255,.18) !important;
+}
+
+/* Buttons and action surfaces */
+button, a[class*="bg-emerald-"], button[class*="bg-emerald-"] {
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+}
+button[class*="bg-emerald-600"], button[class*="bg-emerald-700"],
+a[class*="bg-emerald-600"], a[class*="bg-emerald-700"] {
+  background: linear-gradient(115deg, #21a879, #168b98) !important;
+  color: #f3fffb !important;
+  border: 1px solid rgba(139, 255, 210, .22) !important;
+  box-shadow: 0 8px 24px rgba(19, 174, 133, .18), inset 0 1px 0 rgba(255,255,255,.16);
+}
+button[class*="bg-emerald-600"]:hover, button[class*="bg-emerald-700"]:hover,
+a[class*="bg-emerald-600"]:hover, a[class*="bg-emerald-700"]:hover {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(19, 174, 133, .25);
+}
+button[class*="border-slate"], button[class*="border-emerald"] {
+  border-color: rgba(148, 207, 199, .22) !important;
+}
+
+/* Form controls */
+input, select, textarea {
+  color: #eaf7f3 !important;
+  background-color: rgba(5, 19, 27, .72) !important;
+  border-color: rgba(148, 207, 199, .22) !important;
+  border-radius: 12px;
+}
+input::placeholder, textarea::placeholder { color: #789391 !important; }
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: rgba(108, 229, 237, .72) !important;
+  box-shadow: 0 0 0 3px rgba(108, 229, 237, .11), 0 0 24px rgba(108, 229, 237, .08) !important;
+}
+option { background: #102630; color: #eaf7f3; }
+
+/* Legacy pastel status blocks become subtle luminous chips. */
+[class*="bg-emerald-50"], [class*="bg-green-50"] {
+  background: rgba(61, 190, 139, .12) !important;
+}
+[class*="bg-amber-50"], [class*="bg-yellow-50"] {
+  background: rgba(217, 160, 63, .13) !important;
+}
+[class*="bg-red-50"] { background: rgba(220, 78, 89, .13) !important; }
+[class*="bg-blue-50"], [class*="bg-cyan-50"] { background: rgba(75, 174, 207, .13) !important; }
+[class*="shadow-lg"], [class*="shadow-md"] {
+  box-shadow: 0 20px 55px rgba(0, 0, 0, .28) !important;
+}
+
+/* Landing page sections and visual panels */
+section[class*="border-t"] { border-color: rgba(148, 207, 199, .13) !important; }
+.agri-grid-pattern {
+  background-image: linear-gradient(to right, rgba(108, 229, 237, .055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(108, 229, 237, .055) 1px, transparent 1px) !important;
+  background-size: 28px 28px !important;
+}
+
+/* Tables, chart surfaces and maps remain legible on the dark canvas. */
+table { color: #dcece8; }
+th { color: #bde8dc !important; }
+td { border-color: rgba(148, 207, 199, .12) !important; }
+.recharts-cartesian-grid line { stroke: rgba(173, 211, 207, .13) !important; }
+.recharts-text { fill: #9bb5b5 !important; }
+.leaflet-container { border-radius: 16px; }
+
+/* Scrollbars */
+* { scrollbar-color: rgba(108, 180, 164, .38) rgba(5, 18, 25, .45); scrollbar-width: thin; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: rgba(5, 18, 25, .45); }
+*::-webkit-scrollbar-thumb { background: rgba(108, 180, 164, .38); border-radius: 99px; }
+
+@media (max-width: 640px) {
+  body { background-attachment: scroll !important; }
+  main { padding-left: 1rem !important; padding-right: 1rem !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [class*="rounded-xl"], [class*="rounded-2xl"] { transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease; }
+  [class*="rounded-xl"][class*="bg-white"]:hover,
+  [class*="rounded-2xl"][class*="bg-white"]:hover {
+    border-color: rgba(108, 229, 237, .28) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .26), 0 0 26px rgba(108, 229, 237, .045) !important;
+  }
+}

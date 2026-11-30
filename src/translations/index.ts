@@ -1,0 +1,218 @@
+export interface LanguageOption {
+  code: string;
+  name: string;
+  native: string;
+  bcp47: string;
+}
+
+// English + All 22 Constitutionally Scheduled Indian Languages
+export const ALL_LANGUAGES: LanguageOption[] = [
+  { code: 'en', name: 'English', native: 'English', bcp47: 'en-IN' },
+  { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', bcp47: 'kn-IN' },
+  { code: 'hi', name: 'Hindi', native: 'हिन्दी', bcp47: 'hi-IN' },
+  { code: 'as', name: 'Assamese', native: 'অসমীয়া', bcp47: 'as-IN' },
+  { code: 'bn', name: 'Bengali', native: 'বাংলা', bcp47: 'bn-IN' },
+  { code: 'brx', name: 'Bodo', native: 'बर’', bcp47: 'hi-IN' },
+  { code: 'doi', name: 'Dogri', native: 'डोगरी', bcp47: 'hi-IN' },
+  { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી', bcp47: 'gu-IN' },
+  { code: 'ks', name: 'Kashmiri', native: 'कॉशुर', bcp47: 'ur-IN' },
+  { code: 'kok', name: 'Konkani', native: 'कोंकणी', bcp47: 'kok-IN' },
+  { code: 'mai', name: 'Maithili', native: 'मैथिली', bcp47: 'hi-IN' },
+  { code: 'ml', name: 'Malayalam', native: 'മലയാളം', bcp47: 'ml-IN' },
+  { code: 'mni', name: 'Manipuri', native: 'মৈতৈলোন্', bcp47: 'bn-IN' },
+  { code: 'mr', name: 'Marathi', native: 'मराठी', bcp47: 'mr-IN' },
+  { code: 'ne', name: 'Nepali', native: 'नेपाली', bcp47: 'ne-NP' },
+  { code: 'or', name: 'Odia', native: 'ଓଡ଼ିଆ', bcp47: 'or-IN' },
+  { code: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', bcp47: 'pa-IN' },
+  { code: 'sa', name: 'Sanskrit', native: 'संस्कृतम्', bcp47: 'hi-IN' },
+  { code: 'sat', name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ', bcp47: 'hi-IN' },
+  { code: 'sd', name: 'Sindhi', native: 'सिन्धी', bcp47: 'hi-IN' },
+  { code: 'ta', name: 'Tamil', native: 'தமிழ்', bcp47: 'ta-IN' },
+  { code: 'te', name: 'Telugu', native: 'తెలుగు', bcp47: 'te-IN' },
+  { code: 'ur', name: 'Urdu', native: 'اردو', bcp47: 'ur-IN' },
+];
+
+type TranslationDict = Record<string, string>;
+
+const en: TranslationDict = {
+  brand: 'AgriConnect AI',
+  navMarketplace: 'Marketplace',
+  navBidding: 'Live Bidding',
+  navAgriBot: 'AgriBot AI',
+  navAnalytics: 'Market AI',
+  navEquipment: 'Equipment',
+  navSignIn: 'Sign In',
+  navDashboard: 'Dashboard',
+  navWallet: 'Wallet',
+  navRewards: 'Rewards',
+  navAdmin: 'Admin Console',
+  navLogout: 'Sign Out',
+  heroKicker: 'JNN College of Engineering, Shivamogga · Direct Agricultural Exchange',
+  heroTitle: 'Sell farm produce directly to verified buyers through live competitive bidding.',
+  heroSubtitle:
+    'Zero farmer registration fees. Compare real-time buyer bids, ask AgriBot in 22 Indian languages with voice input, and forecast mandi prices before you sell.',
+  heroPrimaryCta: 'Explore Live Marketplace',
+  heroSecondaryCta: 'Free Farmer Sign Up',
+  howItWorksTitle: 'How direct farm-to-market trading works',
+  marketplaceTitle: 'Direct Agricultural Marketplace',
+  marketplaceSubtitle: 'Browse verified crop lots directly from Karnataka farmers with transparent minimum prices and live bidding.',
+  addListing: 'List New Crop',
+  placeBid: 'Place Competitive Bid',
+  acceptBid: 'Accept Bid & Close Lot',
+  rejectBid: 'Reject',
+  currentHighestBid: 'Current Highest Bid',
+  expectedPrice: 'Expected Price',
+  minPrice: 'Minimum Acceptable',
+  availableQty: 'Available Quantity',
+  farmerDashboardTitle: 'Farmer Trading Workspace',
+  buyerDashboardTitle: 'Buyer Procurement Workspace',
+  walletTitle: 'Prepaid Buyer Wallet',
+  rewardsTitle: 'Farmer Loyalty & Rewards',
+  equipmentTitle: 'Agricultural Equipment Marketplace',
+  analyticsTitle: 'AI Market Intelligence & Price Prediction',
+  agribotTitle: 'AgriBot Multilingual Assistant',
+  speakPrompt: 'Speak Question',
+  listeningPrompt: 'Listening...',
+  listenReply: 'Listen',
+  sendQuery: 'Ask AgriBot',
+  freeForFarmers: '100% Free for Farmers',
+  searchPlaceholder: 'Search crops, varieties, districts, or farmers...',
+};
+
+const kn: TranslationDict = {
+  brand: 'ಅಗ್ರಿಕನೆಕ್ಟ್ AI',
+  navMarketplace: 'ಮಾರುಕಟ್ಟೆ',
+  navBidding: 'ನೇರ ಹರಾಜು',
+  navAgriBot: 'ಅಗ್ರಿಬಾಟ್ AI',
+  navAnalytics: 'ಬೆಲೆ ವಿಶ್ಲೇಷಣೆ',
+  navEquipment: 'ಕೃಷಿ ಉಪಕರಣ',
+  navSignIn: 'ಲಾಗಿನ್',
+  navDashboard: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+  navWallet: 'ವ್ಯಾಲೆಟ್',
+  navRewards: 'ರಿವಾರ್ಡ್ಸ್',
+  navAdmin: 'ಅಡ್ಮಿನ್',
+  navLogout: 'ಲಾಗ್ ಔಟ್',
+  heroKicker: 'ಜೆಎನ್‌ಎನ್ ಎಂಜಿನಿಯರಿಂಗ್ ಕಾಲೇಜು, ಶಿವಮೊಗ್ಗ · ನೇರ ಕೃಷಿ ಮಾರುಕಟ್ಟೆ',
+  heroTitle: 'ನೇರ ಸ್ಪರ್ಧಾತ್ಮಕ ಹರಾಜಿನ ಮೂಲಕ ನಿಮ್ಮ ಬೆಳೆಗಳನ್ನು ಖರೀದಿದಾರರಿಗೆ ನೇರವಾಗಿ ಮಾರಾಟ ಮಾಡಿ.',
+  heroSubtitle:
+    'ರೈತರಿಗೆ ಉಚಿತ ನೋಂದಣಿ. ನೇರ ಬಿಡ್‌ಗಳನ್ನು ಹೋಲಿಸಿ, 22 ಭಾರತೀಯ ಭಾಷೆಗಳಲ್ಲಿ ಧ್ವನಿ ಸಹಾಯದೊಂದಿಗೆ ಅಗ್ರಿಬಾಟ್ ಬಳಸಿ ಮತ್ತು ಬೆಲೆ ಮುನ್ಸೂಚನೆ ಪಡೆಯಿರಿ.',
+  heroPrimaryCta: 'ನೇರ ಮಾರುಕಟ್ಟೆ ನೋಡಿ',
+  heroSecondaryCta: 'ಉಚಿತ ರೈತ ನೋಂದಣಿ',
+  howItWorksTitle: 'ನೇರ ರೈತ-ಖರೀದಿದಾರ ವ್ಯಾಪಾರ ಹೇಗೆ ನಡೆಯುತ್ತದೆ',
+  marketplaceTitle: 'ನೇರ ಕೃಷಿ ಮಾರುಕಟ್ಟೆ',
+  marketplaceSubtitle: 'ಶಿವಮೊಗ್ಗ ಮತ್ತು ಕರ್ನಾಟಕದ ರೈತರಿಂದ ನೇರವಾಗಿ ಪರಿಶೀಲಿಸಿದ ಬೆಳೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ ಮತ್ತು ಬಿಡ್ ಮಾಡಿ.',
+  addListing: 'ಹೊಸ ಬೆಳೆ ಸೇರಿಸಿ',
+  placeBid: 'ಬಿಡ್ ಸಲ್ಲಿಸಿ',
+  acceptBid: 'ಬಿಡ್ ಒಪ್ಪಿಕೊಳ್ಳಿ',
+  rejectBid: 'ತಿರಸ್ಕರಿಸಿ',
+  currentHighestBid: 'ಪ್ರಸ್ತುತ ಗರಿಷ್ಠ ಬಿಡ್',
+  expectedPrice: 'ನಿರೀಕ್ಷಿತ ಬೆಲೆ',
+  minPrice: 'ಕನಿಷ್ಠ ಬೆಲೆ',
+  availableQty: 'ಲಭ್ಯವಿರುವ ಪ್ರಮಾಣ',
+  farmerDashboardTitle: 'ರೈತ ವ್ಯಾಪಾರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+  buyerDashboardTitle: 'ಖರೀದಿದಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+  walletTitle: 'ಖರೀದಿದಾರರ ಪ್ರಿಪೇಯ್ಡ್ ವ್ಯಾಲೆಟ್',
+  rewardsTitle: 'ರೈತ ರಿವಾರ್ಡ್ ಪಾಯಿಂಟ್‌ಗಳು',
+  equipmentTitle: 'ಕೃಷಿ ಉಪಕರಣ ಮಾರುಕಟ್ಟೆ',
+  analyticsTitle: 'AI ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಮುನ್ಸೂಚನೆ',
+  agribotTitle: 'ಅಗ್ರಿಬಾಟ್ ಬಹುಭಾಷಾ ಕೃಷಿ ಸಹಾಯಕ',
+  speakPrompt: 'ಮಾತನಾಡಿ',
+  listeningPrompt: 'ಕೇಳುತ್ತಿದೆ...',
+  listenReply: 'ಕೇಳಿ',
+  sendQuery: 'ಕೇಳಿ',
+  freeForFarmers: 'ರೈತರಿಗೆ ಸಂಪೂರ್ಣ ಉಚಿತ',
+  searchPlaceholder: 'ಬೆಳೆ, ತಳಿ, ಜಿಲ್ಲೆ ಅಥವಾ ರೈತರ ಹೆಸರು ಹುಡುಕಿ...',
+};
+
+const hi: TranslationDict = {
+  brand: 'एग्रीकनेक्ट AI',
+  navMarketplace: 'बाज़ार',
+  navBidding: 'लाइव बोली',
+  navAgriBot: 'एग्रीबॉट AI',
+  navAnalytics: 'बाज़ार AI',
+  navEquipment: 'कृषि उपकरण',
+  navSignIn: 'लॉगिन',
+  navDashboard: 'डैशबोर्ड',
+  navWallet: 'वॉलेट',
+  navRewards: 'रिवॉर्ड्स',
+  navAdmin: 'एडमिन',
+  navLogout: 'लॉग आउट',
+  heroKicker: 'जेएनएन कॉलेज ऑफ इंजीनियरिंग, शिवमोग्गा · प्रत्यक्ष कृषि बाज़ार',
+  heroTitle: 'लाइव प्रतिस्पर्धी बोली के माध्यम से अपनी उपज सीधे सत्यापित खरीदारों को बेचें।',
+  heroSubtitle:
+    'किसानों के लिए शून्य पंजीकरण शुल्क। लाइव बोलियों की तुलना करें, 22 भारतीय भाषाओं में आवाज़ से एग्रीबॉट से पूछें और मंडी भाव का अनुमान देखें।',
+  heroPrimaryCta: 'लाइव बाज़ार देखें',
+  heroSecondaryCta: 'मुफ्त किसान पंजीकरण',
+  howItWorksTitle: 'प्रत्यक्ष किसान-से-बाज़ार व्यापार कैसे काम करता है',
+  marketplaceTitle: 'प्रत्यक्ष कृषि बाज़ार',
+  marketplaceSubtitle: 'सत्यापित किसानों से सीधे पारदर्शी न्यूनतम मूल्य और लाइव बोली के साथ फसल लॉट देखें।',
+  addListing: 'नई फसल जोड़ें',
+  placeBid: 'बोली लगाएं',
+  acceptBid: 'बोली स्वीकार करें',
+  rejectBid: 'अस्वीकार करें',
+  currentHighestBid: 'वर्तमान उच्चतम बोली',
+  expectedPrice: 'अपेक्षित मूल्य',
+  minPrice: 'न्यूनतम स्वीकार्य',
+  availableQty: 'उपलब्ध मात्रा',
+  farmerDashboardTitle: 'किसान व्यापार कार्यक्षेत्र',
+  buyerDashboardTitle: 'खरीदार खरीद कार्यक्षेत्र',
+  walletTitle: 'खरीदार प्रीपेड वॉलेट',
+  rewardsTitle: 'किसान लॉयल्टी और रिवॉर्ड्स',
+  equipmentTitle: 'कृषि उपकरण बाज़ार',
+  analyticsTitle: 'AI बाज़ार बुद्धिमत्ता और मूल्य अनुमान',
+  agribotTitle: 'एग्रीबॉट बहुभाषी सहायक',
+  speakPrompt: 'बोलकर पूछें',
+  listeningPrompt: 'सुन रहा है...',
+  listenReply: 'सुनें',
+  sendQuery: 'एग्रीबॉट से पूछें',
+  freeForFarmers: 'किसानों के लिए 100% मुफ्त',
+  searchPlaceholder: 'फसल, किस्म, जिला या किसान खोजें...',
+};
+
+// Key localized headers for additional scheduled Indian languages
+const ta: TranslationDict = {
+  ...en,
+  navMarketplace: 'சந்தை',
+  navBidding: 'நேரடி ஏலம்',
+  navAgriBot: 'அக்ரிபாட் AI',
+  navEquipment: 'கருவிகள்',
+  heroPrimaryCta: 'சந்தையைப் பார்க்கவும்',
+  heroSecondaryCta: 'இலவச விவசாயி பதிவு',
+  freeForFarmers: 'விவசாயிகளுக்கு 100% இலவசம்',
+};
+
+const te: TranslationDict = {
+  ...en,
+  navMarketplace: 'మార్కెట్',
+  navBidding: 'లైవ్ వేలం',
+  navAgriBot: 'అగ్రిబాட் AI',
+  navEquipment: 'పరికరాలు',
+  heroPrimaryCta: 'మార్కెట్ చూడండి',
+  heroSecondaryCta: 'ఉచిత రైతు నమోదు',
+  freeForFarmers: 'రైతులకు 100% ఉచితం',
+};
+
+const mr: TranslationDict = {
+  ...en,
+  navMarketplace: 'बाजारपेठ',
+  navBidding: 'थेट लिलाव',
+  navAgriBot: 'अ‍ॅग्रीबॉट AI',
+  navEquipment: 'कृषी साधने',
+  heroPrimaryCta: 'बाजारपेठ पहा',
+  heroSecondaryCta: 'मोफत शेतकरी नोंदणी',
+  freeForFarmers: 'शेतकऱ्यांसाठी 100% मोफत',
+};
+
+const dictionaries: Record<string, TranslationDict> = {
+  en,
+  kn,
+  hi,
+  ta,
+  te,
+  mr,
+};
+
+export function translate(lang: string, key: string): string {
+  const dict = dictionaries[lang] || en;
+  return dict[key] || en[key] || key;
+}

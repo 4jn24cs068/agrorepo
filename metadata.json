@@ -1,0 +1,6 @@
+{
+  "name": "AgriConnect AI",
+  "description": "An Intelligent Farmer-to-Market Direct Trading, Live Competitive Bidding, and AI Agricultural Intelligence Platform built for JNN College of Engineering, Shivamogga.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
