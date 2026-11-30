@@ -241,3 +241,82 @@ td { border-color: rgba(148, 207, 199, .12) !important; }
     box-shadow: 0 24px 60px rgba(0, 0, 0, .26), 0 0 26px rgba(108, 229, 237, .045) !important;
   }
 }
+
+@page equipmentReceipt {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  html, body, #root {
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .equipment-receipt-overlay,
+  .equipment-receipt-overlay * {
+    visibility: visible !important;
+  }
+
+  .equipment-receipt-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  .equipment-receipt-sheet {
+    page: equipmentReceipt;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #0f172a !important;
+  }
+
+  .receipt-actions {
+    display: none !important;
+  }
+
+  .equipment-receipt-content {
+    padding: 0 !important;
+    background: #fff !important;
+    color: #0f172a !important;
+    font-size: 10pt !important;
+  }
+
+  .equipment-receipt-content [class*="text-slate-900"],
+  .equipment-receipt-content [class*="text-slate-800"],
+  .equipment-receipt-content [class*="text-slate-700"],
+  .equipment-receipt-content [class*="text-slate-600"],
+  .equipment-receipt-content [class*="text-slate-500"] {
+    color: #334155 !important;
+  }
+
+  .equipment-receipt-content [class*="text-emerald-"] {
+    color: #166534 !important;
+  }
+
+  .equipment-receipt-content [class*="bg-emerald-50"] {
+    background: #f0fdf4 !important;
+  }
+
+  .equipment-receipt-content [class*="border-slate-"] {
+    border-color: #cbd5e1 !important;
+  }
+
+  .equipment-receipt-content article {
+    break-inside: avoid;
+  }
+}

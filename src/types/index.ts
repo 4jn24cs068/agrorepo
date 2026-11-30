@@ -107,3 +107,34 @@ export interface EquipmentProduct {
   specs_json: string;
   image_url: string;
 }
+
+export interface EquipmentOrderLineItem {
+  id: number;
+  name: string;
+  qty: number;
+  unitPrice: number;
+  discountedUnit: number;
+  description?: string;
+  image_url?: string;
+  category?: string;
+  brand?: string;
+}
+
+export interface EquipmentOrder {
+  id: number;
+  user_id: number;
+  order_number: string;
+  total_mrp: number;
+  points_used: number;
+  discount_amount: number;
+  final_paid: number;
+  payment_method: string;
+  payment_status: string;
+  order_status: string;
+  delivery_address: string;
+  created_at: string;
+  items: EquipmentOrderLineItem[];
+  customer_name: string;
+  customer_email: string;
+  customer_mobile: string;
+}

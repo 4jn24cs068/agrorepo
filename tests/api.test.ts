@@ -270,6 +270,34 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     );
     assert.equal(order.status, 201);
     assert.equal(order.body.order.points_used, 100);
+
+    const secondOrder = await jsonReq(
+      '/api/equipment/orders',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          items: [{ equipmentId: 3, quantity: 1 }],
+          paymentMethod: 'Simulated UPI / COD',
+          deliveryAddress: 'Sagara Road, Shivamogga',
+        }),
+      },
+      farmerToken
+    );
+    assert.equal(secondOrder.status, 201);
+    assert.notEqual(secondOrder.body.order.order_number, order.body.order.order_number);
+
+    const farmerOrders = await jsonReq('/api/equipment/orders/my', {}, farmerToken);
+    assert.equal(farmerOrders.status, 200);
+    assert.equal(farmerOrders.body.orders.length, 2);
+    assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.customer_name === 'Test Farmer Kiran'));
+    assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.items[0].id === 3));
+    assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.items[0].name));
+    assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.items[0].description));
+    assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.payment_status === 'Not separately tracked'));
+
+    const otherBuyerOrders = await jsonReq('/api/equipment/orders/my', {}, buyer1Token);
+    assert.equal(otherBuyerOrders.status, 200);
+    assert.equal(otherBuyerOrders.body.orders.length, 0);
   });
 
   await t.test('8. AgriBot AI Assistant & ML Price Predictor', async () => {

@@ -49,7 +49,17 @@ router.post('/equipment/orders', authenticate, (req: AuthenticatedRequest, res) 
       let totalMrp = 0;
       let totalAfterOffer = 0;
       let maxPointsAllowed = 0;
-      const lineItems: Array<{ id: number; name: string; qty: number; unitPrice: number; discountedUnit: number }> = [];
+      const lineItems: Array<{
+        id: number;
+        name: string;
+        qty: number;
+        unitPrice: number;
+        discountedUnit: number;
+        description: string;
+        image_url: string;
+        category: string;
+        brand: string;
+      }> = [];
 
       for (const reqItem of items) {
         const prod = db.prepare('SELECT * FROM equipment_products WHERE id = ?').get(Number(reqItem.equipmentId)) as any;
@@ -63,7 +73,17 @@ router.post('/equipment/orders', authenticate, (req: AuthenticatedRequest, res) 
         maxPointsAllowed += prod.max_points_redeemable * qty;
 
         db.prepare('UPDATE equipment_products SET stock = stock - ? WHERE id = ?').run(qty, prod.id);
-        lineItems.push({ id: prod.id, name: prod.name, qty, unitPrice: prod.price, discountedUnit });
+        lineItems.push({
+          id: prod.id,
+          name: prod.name,
+          qty,
+          unitPrice: prod.price,
+          discountedUnit,
+          description: prod.description,
+          image_url: prod.image_url,
+          category: prod.category,
+          brand: prod.brand,
+        });
       }
 
       let pointsUsed = Math.max(0, Math.floor(Number(pointsToRedeem || 0)));
@@ -140,9 +160,37 @@ router.post('/equipment/orders', authenticate, (req: AuthenticatedRequest, res) 
 // Get user's equipment orders
 router.get('/equipment/orders/my', authenticate, (req: AuthenticatedRequest, res) => {
   const db = getDb();
+  const productDetails = db.prepare(
+    'SELECT description, image_url, category, brand FROM equipment_products WHERE id = ?'
+  );
   const orders = db
-    .prepare('SELECT * FROM equipment_orders WHERE user_id = ? ORDER BY created_at DESC')
-    .all(req.user!.id);
+    .prepare(
+      `SELECT equipment_orders.*, users.name AS customer_name, users.email AS customer_email, users.mobile AS customer_mobile
+       FROM equipment_orders
+       JOIN users ON users.id = equipment_orders.user_id
+       WHERE equipment_orders.user_id = ?
+       ORDER BY equipment_orders.created_at DESC`
+    )
+    .all(req.user!.id)
+    .map((order: any) => {
+      const items = JSON.parse(order.items_json).map((item: any) => {
+        const product = productDetails.get(item.id) as any;
+        return {
+          ...item,
+          description: item.description || product?.description || '',
+          image_url: item.image_url || product?.image_url || '',
+          category: item.category || product?.category || '',
+          brand: item.brand || product?.brand || '',
+        };
+      });
+
+      return {
+        ...order,
+        items,
+        payment_status:
+          order.payment_method === 'Prepaid Wallet' ? 'Paid (simulated)' : 'Not separately tracked',
+      };
+    });
   res.json({ orders });
 });
 

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingCart, Plus, Minus, Package, CheckCircle2, Scale, X } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Package, CheckCircle2, Scale, X, FileText } from 'lucide-react';
 import { AppLayout } from '../layouts/AppLayout';
 import { CropVisual } from '../components/CropVisual';
+import { EquipmentOrderReceipt } from '../components/EquipmentOrderReceipt';
 import { useAuth } from '../context/AuthContext';
-import type { EquipmentProduct } from '../types';
+import type { EquipmentOrder, EquipmentProduct } from '../types';
 
 const CATEGORIES = [
   'All',
@@ -26,7 +27,8 @@ export function EquipmentStorePage() {
   const [pointsToUse, setPointsToUse] = useState(0);
   const [deliveryAddress, setDeliveryAddress] = useState(user?.location || 'Shivamogga Taluk, Karnataka');
   const [paymentMethod, setPaymentMethod] = useState('Simulated UPI / COD');
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<EquipmentOrder[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<EquipmentOrder | null>(null);
   const [activeTab, setActiveTab] = useState<'catalog' | 'orders'>('catalog');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function EquipmentStorePage() {
 
   useEffect(() => {
     if (!user) return;
-    apiFetch<{ orders: any[] }>('/api/equipment/orders/my')
+    apiFetch<{ orders: EquipmentOrder[] }>('/api/equipment/orders/my')
       .then((d) => setOrders(d.orders || []))
       .catch(() => {});
 
@@ -113,7 +115,7 @@ export function EquipmentStorePage() {
       setFeedback(`Order ${res.order.order_number} confirmed! Total paid (Simulated): ₹${res.order.final_paid.toLocaleString('en-IN')}`);
       setCart([]);
       setPointsToUse(0);
-      const ordData = await apiFetch<{ orders: any[] }>('/api/equipment/orders/my');
+      const ordData = await apiFetch<{ orders: EquipmentOrder[] }>('/api/equipment/orders/my');
       setOrders(ordData.orders || []);
       if (user.role === 'farmer') {
         const rew = await apiFetch<{ account: { points_balance: number } }>('/api/rewards');
@@ -173,7 +175,6 @@ export function EquipmentStorePage() {
             ) : (
               <div className="space-y-3">
                 {orders.map((ord) => {
-                  const parsedItems = JSON.parse(ord.items_json || '[]');
                   return (
                     <div key={ord.id} className="p-4 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-4">
                       <div>
@@ -181,7 +182,7 @@ export function EquipmentStorePage() {
                           Order {ord.order_number} · {ord.order_status.toUpperCase()}
                         </p>
                         <p className="text-xs text-slate-600 mt-0.5">
-                          {parsedItems.map((pi: any) => `${pi.name} (x${pi.qty})`).join(', ')}
+                          {ord.items.map((item) => `${item.name} (x${item.qty})`).join(', ')}
                         </p>
                         <p className="text-xs text-slate-500 mt-0.5">
                           Delivery: {ord.delivery_address} · Points Used: {ord.points_used}
@@ -192,6 +193,14 @@ export function EquipmentStorePage() {
                           ₹{ord.final_paid.toLocaleString('en-IN')}
                         </p>
                         <p className="text-xs text-slate-500">{ord.payment_method}</p>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrder(ord)}
+                          className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          View Receipt
+                        </button>
                       </div>
                     </div>
                   );
@@ -422,6 +431,9 @@ export function EquipmentStorePage() {
           </>
         )}
       </div>
+      {selectedOrder && (
+        <EquipmentOrderReceipt order={selectedOrder} onClose={() => setSelectedOrder(null)} />
+      )}
     </AppLayout>
   );
 }
