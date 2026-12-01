@@ -27,12 +27,14 @@ export function EquipmentStorePage() {
   const [pointsToUse, setPointsToUse] = useState(0);
   const [deliveryAddress, setDeliveryAddress] = useState(user?.location || 'Shivamogga Taluk, Karnataka');
   const [paymentMethod, setPaymentMethod] = useState('Simulated UPI / COD');
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [orders, setOrders] = useState<EquipmentOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<EquipmentOrder | null>(null);
   const [activeTab, setActiveTab] = useState<'catalog' | 'orders'>('catalog');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null);
 
   const loadStore = async () => {
     const params = category !== 'All' ? `?category=${encodeURIComponent(category)}` : '';
@@ -51,12 +53,24 @@ export function EquipmentStorePage() {
       .then((d) => setOrders(d.orders || []))
       .catch(() => {});
 
+    if (user.role === 'buyer') {
+      apiFetch<{ wallet: { balance: number } }>('/api/wallet')
+        .then((d) => setWalletBalance(d.wallet.balance))
+        .catch((err) => setError(err.message || 'Could not load wallet balance.'));
+    } else {
+      setWalletBalance(null);
+    }
+
     if (user.role === 'farmer') {
       apiFetch<{ account: { points_balance: number } }>('/api/rewards')
         .then((d) => setPointsBalance(d.account?.points_balance ?? 0))
         .catch(() => {});
     }
   }, [user, apiFetch]);
+
+  useEffect(() => {
+    setPaymentMethod(user?.role === 'buyer' ? 'Prepaid Wallet' : 'Simulated UPI / COD');
+  }, [user?.role]);
 
   const addToCart = (product: EquipmentProduct) => {
     setCart((prev) => {
@@ -85,7 +99,8 @@ export function EquipmentStorePage() {
   };
 
   const cartSubtotal = cart.reduce(
-    (sum, c) => sum + Math.round(c.product.price * (1 - c.product.discount_percent / 100)) * c.qty,
+    (sum, c) =>
+      sum + Number((c.product.price * (1 - c.product.discount_percent / 100)).toFixed(2)) * c.qty,
     0
   );
   const maxRedeemableInCart = cart.reduce((sum, c) => sum + c.product.max_points_redeemable * c.qty, 0);
@@ -103,7 +118,10 @@ export function EquipmentStorePage() {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch('/api/equipment/orders', {
+      const res = await apiFetch<{
+        order: EquipmentOrder;
+        walletBalance: number | null;
+      }>('/api/equipment/orders', {
         method: 'POST',
         body: JSON.stringify({
           items: cart.map((c) => ({ equipmentId: c.product.id, quantity: c.qty })),
@@ -112,7 +130,12 @@ export function EquipmentStorePage() {
           deliveryAddress,
         }),
       });
-      setFeedback(`Order ${res.order.order_number} confirmed! Total paid (Simulated): ₹${res.order.final_paid.toLocaleString('en-IN')}`);
+      setFeedback(
+        user.role === 'buyer'
+          ? `Order ${res.order.order_number} confirmed. ₹${res.order.final_paid.toLocaleString('en-IN')} deducted from your wallet. Balance: ₹${res.walletBalance?.toLocaleString('en-IN')}.`
+          : `Order ${res.order.order_number} confirmed! Total paid (Simulated): ₹${res.order.final_paid.toLocaleString('en-IN')}`
+      );
+      if (res.walletBalance !== null) setWalletBalance(res.walletBalance);
       setCart([]);
       setPointsToUse(0);
       const ordData = await apiFetch<{ orders: EquipmentOrder[] }>('/api/equipment/orders/my');
@@ -126,6 +149,53 @@ export function EquipmentStorePage() {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCancelOrder = async (order: EquipmentOrder) => {
+    if (
+      !window.confirm(
+        `Cancel order ${order.order_number}?${order.payment_method === 'Prepaid Wallet' ? ` ₹${order.final_paid.toLocaleString('en-IN')} will be refunded to your wallet.` : ''}`
+      )
+    ) {
+      return;
+    }
+
+    setCancellingOrderId(order.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const result = await apiFetch<{ walletBalance: number | null; message: string }>(
+        `/api/equipment/orders/${order.id}/cancel`,
+        { method: 'POST' }
+      );
+      setOrders((current) =>
+        current.map((item) =>
+          item.id === order.id
+            ? {
+                ...item,
+                order_status: 'cancelled',
+                payment_status:
+                  order.payment_method === 'Prepaid Wallet'
+                    ? 'Refunded to wallet'
+                    : order.points_used > 0
+                      ? 'Points restored'
+                      : item.payment_status,
+              }
+            : item
+        )
+      );
+      if (result.walletBalance !== null) setWalletBalance(result.walletBalance);
+      setFeedback(result.message);
+      if (user?.role === 'farmer') {
+        const rewards = await apiFetch<{ account: { points_balance: number } }>('/api/rewards');
+        setPointsBalance(rewards.account?.points_balance ?? 0);
+      }
+      await loadStore();
+    } catch (err: any) {
+      setError(err.message || 'Could not cancel this order.');
+    } finally {
+      setCancellingOrderId(null);
     }
   };
 
@@ -192,7 +262,9 @@ export function EquipmentStorePage() {
                         <p className="font-mono text-base font-bold text-emerald-700 tabular-nums">
                           ₹{ord.final_paid.toLocaleString('en-IN')}
                         </p>
-                        <p className="text-xs text-slate-500">{ord.payment_method}</p>
+                        <p className="text-xs text-slate-500">
+                          {ord.payment_method} · {ord.payment_status}
+                        </p>
                         <button
                           type="button"
                           onClick={() => setSelectedOrder(ord)}
@@ -201,6 +273,17 @@ export function EquipmentStorePage() {
                           <FileText className="h-3.5 w-3.5" />
                           View Receipt
                         </button>
+                        {ord.order_status === 'confirmed' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelOrder(ord)}
+                            disabled={cancellingOrderId === ord.id}
+                            className="mt-2 ml-2 inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            {cancellingOrderId === ord.id ? 'Cancelling...' : 'Cancel order'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -397,18 +480,26 @@ export function EquipmentStorePage() {
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Simulated Payment Mode</label>
-                      <select
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
-                      >
-                        <option>Simulated UPI / COD</option>
-                        {user?.role === 'buyer' && <option>Prepaid Wallet</option>}
-                        <option>Simulated FPO Credit Settlement</option>
-                      </select>
-                    </div>
+                    {user?.role === 'buyer' ? (
+                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900">
+                        <p className="font-semibold">Payment: Prepaid Wallet</p>
+                        <p className="mt-1">
+                          Available balance: {walletBalance === null ? 'Loading...' : `₹${walletBalance.toLocaleString('en-IN')}`}
+                        </p>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Simulated Payment Mode</label>
+                        <select
+                          value={paymentMethod}
+                          onChange={(e) => setPaymentMethod(e.target.value)}
+                          className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                        >
+                          <option>Simulated UPI / COD</option>
+                          <option>Simulated FPO Credit Settlement</option>
+                        </select>
+                      </div>
+                    )}
 
                     <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm font-bold text-slate-900">
                       <span>Total Payable</span>
@@ -422,7 +513,7 @@ export function EquipmentStorePage() {
                       disabled={submitting}
                       className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg"
                     >
-                      {submitting ? 'Placing Order...' : 'Place Simulated Order'}
+                      {submitting ? 'Placing Order...' : user?.role === 'buyer' ? 'Place Wallet Order' : 'Place Simulated Order'}
                     </button>
                   </form>
                 )}

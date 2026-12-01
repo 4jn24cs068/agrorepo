@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, UserCheck, Sprout, Building2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ALL_LANGUAGES } from '../translations';
+import { RegistrationForm } from '../components/RegistrationForm';
 
 export function AuthPage() {
   const [searchParams] = useSearchParams();
@@ -12,22 +12,29 @@ export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [regRole, setRegRole] = useState<'farmer' | 'buyer'>(initialRole);
 
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [location, setLocation] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [developmentOtp, setDevelopmentOtp] = useState<string | null>(null);
   const [district, setDistrict] = useState('Shivamogga');
-  const [preferredLang, setPreferredLang] = useState('kn');
+  const [state, setState] = useState('Karnataka');
+  const [preferredLang, setPreferredLang] = useState('en');
   const [farmSize, setFarmSize] = useState('4.5');
   const [primaryCrops, setPrimaryCrops] = useState('Tomato, Paddy Rice');
   const [companyName, setCompanyName] = useState('');
-  const [businessType, setBusinessType] = useState('Wholesale Trader');
+  const [businessType, setBusinessType] = useState('Retailer');
+  const [gstNumber, setGstNumber] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { login, register } = useAuth();
+  const { login, register, sendRegistrationOtp } = useAuth();
   const navigate = useNavigate();
 
   const routeAfterAuth = (role: string) => {
@@ -39,25 +46,32 @@ export function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     setLoading(true);
     try {
       if (mode === 'login') {
-        const user = await login(email, password);
+        const user = await login(loginIdentifier, password);
         routeAfterAuth(user.role);
       } else {
         const user = await register({
           name,
-          email,
+          email: email.trim() || undefined,
           password,
           role: regRole,
           mobile,
-          location,
+          otp,
+          location: `${district}, ${state}`,
           district,
+          state,
           preferred_language: preferredLang,
           farm_size_acres: Number(farmSize),
           primary_crops: primaryCrops,
           company_name: companyName,
           business_type: businessType,
+          gst_number: gstNumber,
         });
         routeAfterAuth(user.role);
       }
@@ -65,6 +79,21 @@ export function AuthPage() {
       setError(err.message || 'Authentication failed.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSendOtp = async () => {
+    setError(null);
+    setSendingOtp(true);
+    try {
+      const result = await sendRegistrationOtp(mobile);
+      setOtpSent(true);
+      setOtp('');
+      setDevelopmentOtp(result.developmentOtp ?? null);
+    } catch (err: any) {
+      setError(err.message || 'Could not send verification code.');
+    } finally {
+      setSendingOtp(false);
     }
   };
 
@@ -80,6 +109,59 @@ export function AuthPage() {
       setLoading(false);
     }
   };
+
+  if (mode === 'register') {
+    return (
+      <RegistrationForm
+        role={regRole}
+        setRole={setRegRole}
+        name={name}
+        setName={setName}
+        mobile={mobile}
+        setMobile={(value) => {
+          setMobile(value);
+          setOtpSent(false);
+          setOtp('');
+          setDevelopmentOtp(null);
+        }}
+        otp={otp}
+        setOtp={setOtp}
+        otpSent={otpSent}
+        developmentOtp={developmentOtp}
+        onSendOtp={handleSendOtp}
+        sendingOtp={sendingOtp}
+        email={email}
+        setEmail={setEmail}
+        district={district}
+        setDistrict={setDistrict}
+        state={state}
+        setState={setState}
+        preferredLanguage={preferredLang}
+        setPreferredLanguage={setPreferredLang}
+        farmSize={farmSize}
+        setFarmSize={setFarmSize}
+        primaryCrops={primaryCrops}
+        setPrimaryCrops={setPrimaryCrops}
+        companyName={companyName}
+        setCompanyName={setCompanyName}
+        businessType={businessType}
+        setBusinessType={setBusinessType}
+        gstNumber={gstNumber}
+        setGstNumber={setGstNumber}
+        password={password}
+        setPassword={setPassword}
+        confirmPassword={confirmPassword}
+        setConfirmPassword={setConfirmPassword}
+        loading={loading}
+        error={error}
+        onSubmit={handleSubmit}
+        onSwitchToLogin={() => {
+          setMode('login');
+          setError(null);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAF8] flex flex-col justify-center py-10 px-4">
@@ -112,47 +194,16 @@ export function AuthPage() {
                 type="button"
                 onClick={() => {
                   setMode('register');
+                  setOtpSent(false);
+                  setOtp('');
+                  setDevelopmentOtp(null);
                   setError(null);
                 }}
-                className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors ${
-                  mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className="px-4 py-2 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900"
               >
                 Create Free Account
               </button>
             </div>
-
-            {mode === 'register' && (
-              <div className="mb-5">
-                <label className="block text-xs font-semibold text-slate-700 mb-2">Account Role</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setRegRole('farmer')}
-                    className={`p-3 rounded-xl border text-left transition-colors ${
-                      regRole === 'farmer'
-                        ? 'border-emerald-700 bg-emerald-50/60'
-                        : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-slate-900">Farmer (Free Forever)</p>
-                    <p className="text-xs text-slate-600 mt-0.5">List produce, accept live bids, earn rewards</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRegRole('buyer')}
-                    className={`p-3 rounded-xl border text-left transition-colors ${
-                      regRole === 'buyer'
-                        ? 'border-emerald-700 bg-emerald-50/60'
-                        : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-slate-900">Buyer / Trader</p>
-                    <p className="text-xs text-slate-600 mt-0.5">Place live bids with prepaid sandbox wallet</p>
-                  </button>
-                </div>
-              </div>
-            )}
 
             {error && (
               <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700">
@@ -161,41 +212,14 @@ export function AuthPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'register' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g., Mahesh Gowda"
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Mobile Number</label>
-                    <input
-                      type="tel"
-                      required
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                      placeholder="10-digit mobile"
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                    />
-                  </div>
-                </div>
-              )}
-
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Email or Mobile Number</label>
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  placeholder="name@example.com or 10-digit mobile"
                   className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700"
                 />
               </div>
@@ -213,114 +237,12 @@ export function AuthPage() {
                 />
               </div>
 
-              {mode === 'register' && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Village / Market Location</label>
-                      <input
-                        type="text"
-                        required
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
-                        placeholder="e.g., Holehonnur, Shivamogga"
-                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">District</label>
-                      <input
-                        type="text"
-                        required
-                        value={district}
-                        onChange={(e) => setDistrict(e.target.value)}
-                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Preferred Language (22 Scheduled Indian Languages)
-                    </label>
-                    <select
-                      value={preferredLang}
-                      onChange={(e) => setPreferredLang(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white"
-                    >
-                      {ALL_LANGUAGES.map((l) => (
-                        <option key={l.code} value={l.code}>
-                          {l.native} — {l.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {regRole === 'farmer' ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Farm Size (Acres)</label>
-                        <input
-                          type="number"
-                          step="0.5"
-                          value={farmSize}
-                          onChange={(e) => setFarmSize(e.target.value)}
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Primary Crops</label>
-                        <input
-                          type="text"
-                          value={primaryCrops}
-                          onChange={(e) => setPrimaryCrops(e.target.value)}
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Company / Mandi Name</label>
-                        <input
-                          type="text"
-                          required
-                          value={companyName}
-                          onChange={(e) => setCompanyName(e.target.value)}
-                          placeholder="e.g., Malnad Agro Exports"
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Business Type</label>
-                        <select
-                          value={businessType}
-                          onChange={(e) => setBusinessType(e.target.value)}
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white"
-                        >
-                          <option>Wholesale Trader</option>
-                          <option>Supermarket Chain</option>
-                          <option>Food Processor</option>
-                          <option>Exporter</option>
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors"
               >
-                {loading
-                  ? 'Please wait...'
-                  : mode === 'login'
-                  ? 'Sign In to AgriConnect AI'
-                  : regRole === 'farmer'
-                  ? 'Register Free Farmer Account (+100 Reward Pts)'
-                  : 'Register Buyer Account (₹50,000 Demo Wallet)'}
+                {loading ? 'Please wait...' : 'Sign In to AgriConnect AI'}
               </button>
             </form>
           </div>

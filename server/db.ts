@@ -198,7 +198,7 @@ export function initializeSchema(db: Database.Database): void {
       discount_amount REAL NOT NULL DEFAULT 0,
       final_paid REAL NOT NULL,
       payment_method TEXT NOT NULL,
-      order_status TEXT NOT NULL DEFAULT 'confirmed' CHECK (order_status IN ('confirmed', 'packed', 'shipped', 'delivered')),
+      order_status TEXT NOT NULL DEFAULT 'confirmed' CHECK (order_status IN ('confirmed', 'packed', 'shipped', 'delivered', 'cancelled')),
       delivery_address TEXT NOT NULL,
       items_json TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -259,4 +259,41 @@ export function initializeSchema(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);
     CREATE INDEX IF NOT EXISTS idx_wallet_tx_user ON wallet_transactions(user_id, created_at DESC);
   `);
+
+  migrateEquipmentOrderCancellationStatus(db);
+}
+
+function migrateEquipmentOrderCancellationStatus(db: Database.Database): void {
+  const definition = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'equipment_orders'")
+    .get() as { sql: string } | undefined;
+  if (!definition || definition.sql.includes("'cancelled'")) return;
+
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE equipment_orders_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        order_number TEXT NOT NULL UNIQUE,
+        total_mrp REAL NOT NULL,
+        points_used INTEGER NOT NULL DEFAULT 0,
+        discount_amount REAL NOT NULL DEFAULT 0,
+        final_paid REAL NOT NULL,
+        payment_method TEXT NOT NULL,
+        order_status TEXT NOT NULL DEFAULT 'confirmed' CHECK (order_status IN ('confirmed', 'packed', 'shipped', 'delivered', 'cancelled')),
+        delivery_address TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO equipment_orders_new (
+        id, user_id, order_number, total_mrp, points_used, discount_amount, final_paid,
+        payment_method, order_status, delivery_address, items_json, created_at
+      )
+      SELECT id, user_id, order_number, total_mrp, points_used, discount_amount, final_paid,
+             payment_method, order_status, delivery_address, items_json, created_at
+      FROM equipment_orders;
+      DROP TABLE equipment_orders;
+      ALTER TABLE equipment_orders_new RENAME TO equipment_orders;
+    `);
+  })();
 }

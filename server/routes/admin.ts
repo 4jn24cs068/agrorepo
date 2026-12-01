@@ -26,7 +26,9 @@ router.get('/admin/overview', (_req, res) => {
 
   const users = db
     .prepare(
-      `SELECT id, name, email, role, mobile, district, preferred_language, is_verified, is_active, created_at
+      `SELECT id, name,
+              CASE WHEN email LIKE '%@mobile.agriconnect.invalid' THEN NULL ELSE email END AS email,
+              role, mobile, district, preferred_language, is_verified, is_active, created_at
        FROM users ORDER BY created_at DESC`
     )
     .all();

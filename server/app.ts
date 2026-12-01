@@ -43,6 +43,7 @@ export function createAppServer(options?: { enableSockets?: boolean; dbPath?: st
       });
     });
   }
+  app.set('socketIO', io);
 
   app.use(express.json({ limit: '2mb' }));
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));

@@ -11,9 +11,9 @@ Smallholder Indian farmers often lose 20–35% of harvest value to fragmented in
 - **Real-Time Competitive Bidding**: Stock-market-inspired auction screen with Recharts bid progression chart, Socket.IO WebSocket live updates + polling fallback, buyer increment controls, atomic farmer bid acceptance, automatic listing closure, and `jsPDF` receipt generation.
 - **AgriBot AI & 22-Language Voice Assistant**: Backend Google Gemini integration (`gemini-4-hydrogen`) with automatic DB-grounded Simulated Rules Engine fallback, Web Speech API microphone input & Text-to-Speech output, and full UI translations in English, Kannada (`kn`), and Hindi (`hi`).
 - **Farmer Loyalty & Rewards**: Automated duplicate-safe point allocation for registration, profile completion, listing creation, and completed sales.
-- **Agricultural Equipment Marketplace**: Categorized store with product comparison, simulated company-sponsored offers, loyalty point redemption slider, cart checkout, and order tracking.
+- **Agricultural Equipment Marketplace**: Categorized store with product comparison, simulated company-sponsored offers, loyalty point redemption slider, cart checkout, and order tracking. Confirmed orders can be cancelled; buyer wallet charges are refunded and redeemed farmer points are restored.
 - **AI Market Intelligence Dashboard**: Pure TypeScript Random Forest Regressor trained on historical regional APMC data with R²/MAE/RMSE validation metrics, demand trends, and Haversine transport-adjusted market recommendations.
-- **Prepaid Buyer Wallet**: Atomic server-side escrow ledger, simulated payment gateway deposits, low-balance alerts, and negative-balance protection.
+- **Prepaid Buyer Wallet**: Atomic server-side escrow ledger, simulated payment gateway deposits, low-balance alerts, negative-balance protection, and persisted/realtime notifications for credits, debits, and refunds.
 - **Admin Governance Console**: KPI telemetry, farmer/buyer KYC verification, live bid monitoring, reward rule & equipment discount configuration, audit logs, and CSV export.
 
 ## 3. Local Demonstration Accounts
@@ -33,7 +33,7 @@ Smallholder Indian farmers often lose 20–35% of harvest value to fragmented in
    npm install
    ```
 3. **Environment Configuration**:
-   Copy `.env.example` to `.env` (optional: add `GEMINI_API_KEY` if you want live Gemini responses; otherwise AgriBot uses the built-in simulated DB-grounded engine):
+   Copy `.env.example` to `.env`. Add `GEMINI_API_KEY` for live Gemini responses (otherwise AgriBot uses the built-in simulated DB-grounded engine). Local development displays a generated development OTP; production registration requires a Twilio Verify Service configured with `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID`:
    ```bash
    copy .env.example .env
    ```

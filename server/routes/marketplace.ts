@@ -147,7 +147,7 @@ router.get('/products/:id', (req, res) => {
       `SELECT p.*,
               u.name as farmer_name,
               u.mobile as farmer_mobile,
-              u.email as farmer_email,
+              CASE WHEN u.email LIKE '%@mobile.agriconnect.invalid' THEN NULL ELSE u.email END as farmer_email,
               u.is_verified as farmer_verified,
               u.preferred_language as farmer_language,
               fp.farm_size_acres,

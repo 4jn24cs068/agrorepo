@@ -8,7 +8,8 @@ interface AuthContextValue {
   language: string;
   setLanguage: (lang: string) => void;
   t: (key: string) => string;
-  login: (email: string, password: string) => Promise<User>;
+  login: (identifier: string, password: string) => Promise<User>;
+  sendRegistrationOtp: (mobile: string) => Promise<{ developmentOtp?: string }>;
   register: (payload: Record<string, any>) => Promise<User>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -65,11 +66,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback((key: string) => translate(language, key), [language]);
 
-  const login = useCallback(async (email: string, password: string): Promise<User> => {
+  const login = useCallback(async (identifier: string, password: string): Promise<User> => {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ identifier, password }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Sign in failed.');
@@ -79,6 +80,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLanguageState(data.user.preferred_language);
     }
     return data.user;
+  }, []);
+
+  const sendRegistrationOtp = useCallback(async (mobile: string): Promise<{ developmentOtp?: string }> => {
+    const res = await fetch('/api/auth/register/otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mobile }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not send verification code.');
+    return { developmentOtp: data.developmentOtp };
   }, []);
 
   const register = useCallback(async (payload: Record<string, any>): Promise<User> => {
@@ -117,6 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLanguage,
         t,
         login,
+        sendRegistrationOtp,
         register,
         logout,
         refreshUser,

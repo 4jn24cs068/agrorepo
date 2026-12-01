@@ -3,6 +3,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 import { getDb } from '../db.ts';
 import { authenticate, requireRole, rateLimit, type AuthenticatedRequest } from '../middleware/auth.ts';
 import { awardFarmerPoints } from '../services/rewards.ts';
+import { createNotification } from '../services/notifications.ts';
 
 export function createBiddingRouter(io?: SocketIOServer) {
   const router = Router();
@@ -238,9 +239,15 @@ export function createBiddingRouter(io?: SocketIOServer) {
         ).run(
           bid.buyer_id,
           `Bid Accepted — ${product.crop_name}`,
-          `Farmer accepted your ₹${bid.amount_per_kg}/kg bid! ₹${bid.total_amount.toLocaleString('en-IN')} settled from wallet. Receipt: ${receiptNumber}.`,
+          `Farmer accepted your ₹${bid.amount_per_kg}/kg bid. ₹${bid.total_amount.toLocaleString('en-IN')} was deducted from your wallet; balance: ₹${newBuyerBalance.toLocaleString('en-IN')}. Receipt: ${receiptNumber}.`,
           product.id
         );
+        createNotification(db, {
+          userId: bid.buyer_id,
+          title: `Wallet payment deducted: ₹${bid.total_amount.toLocaleString('en-IN')}`,
+          message: `₹${bid.total_amount.toLocaleString('en-IN')} was deducted for your accepted ${product.crop_name} bid. New balance: ₹${newBuyerBalance.toLocaleString('en-IN')}.`,
+          type: 'wallet',
+        });
 
         const txRecord = db.prepare('SELECT * FROM transactions WHERE id = ?').get(txId);
         return {

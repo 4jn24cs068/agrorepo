@@ -3,12 +3,76 @@ import assert from 'node:assert/strict';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
+import Database from 'better-sqlite3';
 import { createAppServer } from '../server/app.ts';
-import { closeDb } from '../server/db.ts';
+import { closeDb, getDb, initializeSchema } from '../server/db.ts';
 
 process.env.NODE_ENV = 'test';
+process.env.TWILIO_ACCOUNT_SID = 'AC00000000000000000000000000000000';
+process.env.TWILIO_AUTH_TOKEN = 'test-auth-token';
+process.env.TWILIO_VERIFY_SERVICE_SID = 'VA00000000000000000000000000000000';
 
 const tmpDbPath = path.join(os.tmpdir(), `agriconnect_test_${Date.now()}.db`);
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = input instanceof Request ? input.url : String(input);
+  if (url.includes('/Verifications')) {
+    return new Response(JSON.stringify({ status: 'pending' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (url.includes('/VerificationCheck')) {
+    const params = new URLSearchParams(init?.body as string);
+    return new Response(JSON.stringify({ status: params.get('Code') === '123456' ? 'approved' : 'pending' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  return originalFetch(input, init);
+}) as typeof fetch;
+
+test('equipment order status migration preserves existing orders', () => {
+  const migrationDb = new Database(':memory:');
+  migrationDb.pragma('foreign_keys = ON');
+  migrationDb.exec(`
+    CREATE TABLE users (id INTEGER PRIMARY KEY);
+    INSERT INTO users (id) VALUES (1);
+    CREATE TABLE equipment_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      order_number TEXT NOT NULL UNIQUE,
+      total_mrp REAL NOT NULL,
+      points_used INTEGER NOT NULL DEFAULT 0,
+      discount_amount REAL NOT NULL DEFAULT 0,
+      final_paid REAL NOT NULL,
+      payment_method TEXT NOT NULL,
+      order_status TEXT NOT NULL DEFAULT 'confirmed' CHECK (order_status IN ('confirmed', 'packed', 'shipped', 'delivered')),
+      delivery_address TEXT NOT NULL,
+      items_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO equipment_orders (user_id, order_number, total_mrp, final_paid, payment_method, delivery_address, items_json)
+    VALUES (1, 'EQ-LEGACY', 100, 100, 'Prepaid Wallet', 'Shivamogga, Karnataka', '[]');
+  `);
+
+  try {
+    initializeSchema(migrationDb);
+    assert.equal(
+      (migrationDb.prepare('SELECT order_number FROM equipment_orders WHERE id = 1').get() as { order_number: string })
+        .order_number,
+      'EQ-LEGACY'
+    );
+    migrationDb.prepare("UPDATE equipment_orders SET order_status = 'cancelled' WHERE id = 1").run();
+    assert.equal(
+      (migrationDb.prepare('SELECT order_status FROM equipment_orders WHERE id = 1').get() as { order_status: string })
+        .order_status,
+      'cancelled'
+    );
+  } finally {
+    migrationDb.close();
+  }
+});
 
 let baseUrl = '';
 let serverInstance: any;
@@ -30,6 +94,7 @@ test.after(async () => {
     await new Promise<void>((resolve) => serverInstance.close(() => resolve()));
   }
   closeDb();
+  globalThis.fetch = originalFetch;
   if (fs.existsSync(tmpDbPath)) fs.unlinkSync(tmpDbPath);
 });
 
@@ -50,6 +115,26 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
   let winningBidId = 0;
 
   await t.test('1. Free Farmer Registration & Welcome Reward Points', async () => {
+    const sentOtp = await jsonReq('/api/auth/register/otp', {
+      method: 'POST',
+      body: JSON.stringify({ mobile: '9845098450' }),
+    });
+    assert.equal(sentOtp.status, 200);
+    assert.equal(sentOtp.body.developmentOtp, undefined);
+
+    const missingOtp = await jsonReq('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Test Farmer Kiran',
+        email: 'kiran.farmer@example.com',
+        password: 'Password123',
+        role: 'farmer',
+        mobile: '9845098450',
+        location: 'Sagara, Shivamogga',
+      }),
+    });
+    assert.equal(missingOtp.status, 400);
+
     const res = await jsonReq('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
@@ -58,6 +143,7 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
         password: 'Password123',
         role: 'farmer',
         mobile: '9845098450',
+        otp: '123456',
         location: 'Sagara, Shivamogga',
         district: 'Shivamogga',
         preferred_language: 'kn',
@@ -80,6 +166,7 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
         password: 'Password123',
         role: 'buyer',
         mobile: '9900099001',
+        otp: '123456',
         location: 'Bengaluru',
         district: 'Bengaluru',
         company_name: 'Kaveri Fresh Ltd',
@@ -96,6 +183,7 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
         password: 'Password123',
         role: 'buyer',
         mobile: '9900099002',
+        otp: '123456',
         location: 'Shivamogga',
         district: 'Shivamogga',
         company_name: 'Malnad Wholesale Co',
@@ -103,6 +191,58 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     });
     assert.equal(b2.status, 201);
     buyer2Token = b2.body.token;
+  });
+
+  await t.test('2a. Optional email with development OTP and mobile sign-in', async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalTwilioAccountSid = process.env.TWILIO_ACCOUNT_SID;
+    const originalTwilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
+    const originalTwilioVerifyServiceSid = process.env.TWILIO_VERIFY_SERVICE_SID;
+
+    try {
+      process.env.NODE_ENV = 'development';
+      delete process.env.TWILIO_ACCOUNT_SID;
+      delete process.env.TWILIO_AUTH_TOKEN;
+      delete process.env.TWILIO_VERIFY_SERVICE_SID;
+
+      const sent = await jsonReq('/api/auth/register/otp', {
+        method: 'POST',
+        body: JSON.stringify({ mobile: '9988877665' }),
+      });
+      assert.equal(sent.status, 200);
+      assert.match(sent.body.developmentOtp, /^\d{6}$/);
+
+      const created = await jsonReq('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Mobile Only Farmer',
+          password: 'Password123',
+          role: 'farmer',
+          mobile: '9988877665',
+          otp: sent.body.developmentOtp,
+          location: 'Mandya, Karnataka',
+          district: 'Mandya',
+          state: 'Karnataka',
+        }),
+      });
+      assert.equal(created.status, 201);
+      assert.equal(created.body.user.email, null);
+
+      const login = await jsonReq('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: '9988877665', password: 'Password123' }),
+      });
+      assert.equal(login.status, 200);
+      assert.equal(login.body.user.email, null);
+    } finally {
+      process.env.NODE_ENV = originalNodeEnv;
+      if (originalTwilioAccountSid === undefined) delete process.env.TWILIO_ACCOUNT_SID;
+      else process.env.TWILIO_ACCOUNT_SID = originalTwilioAccountSid;
+      if (originalTwilioAuthToken === undefined) delete process.env.TWILIO_AUTH_TOKEN;
+      else process.env.TWILIO_AUTH_TOKEN = originalTwilioAuthToken;
+      if (originalTwilioVerifyServiceSid === undefined) delete process.env.TWILIO_VERIFY_SERVICE_SID;
+      else process.env.TWILIO_VERIFY_SERVICE_SID = originalTwilioVerifyServiceSid;
+    }
   });
 
   await t.test('3. Authentication & Role-Based Authorization (RBAC)', async () => {
@@ -247,6 +387,12 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     );
     assert.equal(dep.status, 200);
     assert.equal(dep.body.balance, 45000);
+    const walletNotifications = getDb()
+      .prepare("SELECT title, message FROM notifications WHERE user_id = ? AND type = 'wallet'")
+      .all(w2Before.body.wallet.user_id) as Array<{ title: string; message: string }>;
+    assert.ok(walletNotifications.some((notification) => notification.title.includes('payment deducted')));
+    assert.ok(walletNotifications.some((notification) => notification.title.includes('Wallet credited')));
+    assert.ok(walletNotifications.some((notification) => notification.message.includes('added to your wallet')));
   });
 
   await t.test('7. Farmer Rewards & Equipment Order Checkout', async () => {
@@ -254,6 +400,77 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     assert.equal(rew.status, 200);
     // Reg (100) + Profile (150) + Listing (75) + Accuracy (50) + Tx (250) = 625 pts
     assert.equal(rew.body.account.points_balance, 625);
+
+    const walletBeforeOrder = await jsonReq('/api/wallet', {}, buyer1Token);
+    const stockBeforeOrder = (
+      getDb().prepare('SELECT stock FROM equipment_products WHERE id = 3').get() as { stock: number }
+    ).stock;
+    const buyerOrder = await jsonReq(
+      '/api/equipment/orders',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          items: [{ equipmentId: 3, quantity: 1 }],
+          paymentMethod: 'Simulated UPI / COD',
+          deliveryAddress: 'Bengaluru, Karnataka',
+        }),
+      },
+      buyer1Token
+    );
+    assert.equal(buyerOrder.status, 201);
+    assert.equal(buyerOrder.body.order.payment_method, 'Prepaid Wallet');
+    assert.equal(buyerOrder.body.walletBalance, walletBeforeOrder.body.wallet.balance - buyerOrder.body.order.final_paid);
+    const walletAfterOrder = await jsonReq('/api/wallet', {}, buyer1Token);
+    assert.equal(walletAfterOrder.body.wallet.balance, buyerOrder.body.walletBalance);
+    assert.ok(
+      walletAfterOrder.body.transactions.some(
+        (transaction: any) =>
+          transaction.type === 'equipment_purchase' && transaction.amount === buyerOrder.body.order.final_paid
+      )
+    );
+    const purchaseNotification = getDb()
+      .prepare("SELECT title, message FROM notifications WHERE user_id = ? AND type = 'wallet' AND title LIKE ?")
+      .get(walletBeforeOrder.body.wallet.user_id, 'Wallet payment deducted:%') as { title: string; message: string };
+    assert.ok(purchaseNotification.message.includes(buyerOrder.body.order.order_number));
+
+    const notOwnerCancel = await jsonReq(
+      `/api/equipment/orders/${buyerOrder.body.order.id}/cancel`,
+      { method: 'POST' },
+      buyer2Token
+    );
+    assert.equal(notOwnerCancel.status, 404);
+
+    const buyerCancel = await jsonReq(
+      `/api/equipment/orders/${buyerOrder.body.order.id}/cancel`,
+      { method: 'POST' },
+      buyer1Token
+    );
+    assert.equal(buyerCancel.status, 200);
+    assert.equal(buyerCancel.body.walletBalance, walletBeforeOrder.body.wallet.balance);
+    assert.equal(buyerCancel.body.order.order_status, 'cancelled');
+    assert.equal(
+      (getDb().prepare('SELECT stock FROM equipment_products WHERE id = 3').get() as { stock: number }).stock,
+      stockBeforeOrder
+    );
+    const walletAfterRefund = await jsonReq('/api/wallet', {}, buyer1Token);
+    assert.equal(walletAfterRefund.body.wallet.balance, walletBeforeOrder.body.wallet.balance);
+    assert.ok(
+      walletAfterRefund.body.transactions.some(
+        (transaction: any) =>
+          transaction.type === 'refund' && transaction.reference_id === `EQ-REFUND-${buyerOrder.body.order.order_number}`
+      )
+    );
+    const refundNotification = getDb()
+      .prepare('SELECT title, message FROM notifications WHERE user_id = ? AND title LIKE ? ORDER BY id DESC LIMIT 1')
+      .get(walletBeforeOrder.body.wallet.user_id, 'Wallet refund credited:%') as { title: string; message: string };
+    assert.match(refundNotification.message, /refunded to your wallet/);
+
+    const repeatedCancel = await jsonReq(
+      `/api/equipment/orders/${buyerOrder.body.order.id}/cancel`,
+      { method: 'POST' },
+      buyer1Token
+    );
+    assert.equal(repeatedCancel.status, 409);
 
     const order = await jsonReq(
       '/api/equipment/orders',
@@ -271,6 +488,18 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     assert.equal(order.status, 201);
     assert.equal(order.body.order.points_used, 100);
 
+    const rewardsAfterCheckout = await jsonReq('/api/rewards', {}, farmerToken);
+    assert.equal(rewardsAfterCheckout.body.account.points_balance, 525);
+    const farmerCancel = await jsonReq(
+      `/api/equipment/orders/${order.body.order.id}/cancel`,
+      { method: 'POST' },
+      farmerToken
+    );
+    assert.equal(farmerCancel.status, 200);
+    assert.equal(farmerCancel.body.order.order_status, 'cancelled');
+    const rewardsAfterCancel = await jsonReq('/api/rewards', {}, farmerToken);
+    assert.equal(rewardsAfterCancel.body.account.points_balance, 625);
+
     const secondOrder = await jsonReq(
       '/api/equipment/orders',
       {
@@ -285,6 +514,15 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     );
     assert.equal(secondOrder.status, 201);
     assert.notEqual(secondOrder.body.order.order_number, order.body.order.order_number);
+    getDb()
+      .prepare("UPDATE equipment_orders SET order_status = 'packed' WHERE id = ?")
+      .run(secondOrder.body.order.id);
+    const packedOrderCancel = await jsonReq(
+      `/api/equipment/orders/${secondOrder.body.order.id}/cancel`,
+      { method: 'POST' },
+      farmerToken
+    );
+    assert.equal(packedOrderCancel.status, 409);
 
     const farmerOrders = await jsonReq('/api/equipment/orders/my', {}, farmerToken);
     assert.equal(farmerOrders.status, 200);
@@ -293,11 +531,19 @@ test('End-to-End AgriConnect AI Functional Suite', async (t) => {
     assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.items[0].id === 3));
     assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.items[0].name));
     assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.items[0].description));
-    assert.ok(farmerOrders.body.orders.every((userOrder: any) => userOrder.payment_status === 'Not separately tracked'));
+    assert.ok(
+      farmerOrders.body.orders.every((userOrder: any) =>
+        userOrder.order_status === 'cancelled'
+          ? userOrder.payment_status === 'Points restored'
+          : userOrder.payment_status === 'Not separately tracked'
+      )
+    );
 
     const otherBuyerOrders = await jsonReq('/api/equipment/orders/my', {}, buyer1Token);
     assert.equal(otherBuyerOrders.status, 200);
-    assert.equal(otherBuyerOrders.body.orders.length, 0);
+    assert.equal(otherBuyerOrders.body.orders.length, 1);
+    assert.equal(otherBuyerOrders.body.orders[0].payment_method, 'Prepaid Wallet');
+    assert.equal(otherBuyerOrders.body.orders[0].payment_status, 'Refunded to wallet');
   });
 
   await t.test('8. AgriBot AI Assistant & ML Price Predictor', async () => {

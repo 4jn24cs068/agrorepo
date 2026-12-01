@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import { getDb } from '../db.ts';
 import { authenticate, requireRole, rateLimit, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { createNotification, emitUserNotification } from '../services/notifications.ts';
 
 const router = Router();
 
@@ -84,9 +85,18 @@ router.post('/wallet/deposit', authenticate, requireRole('buyer'), rateLimit(15,
         newBalance
       );
 
-      return { newBalance, refId };
+      const notificationTitle = `Wallet credited: ₹${depositAmount.toLocaleString('en-IN')}`;
+      createNotification(db, {
+        userId: req.user!.id,
+        title: notificationTitle,
+        message: `₹${depositAmount.toLocaleString('en-IN')} added to your wallet via ${method}. New balance: ₹${newBalance.toLocaleString('en-IN')}.`,
+        type: 'wallet',
+      });
+
+      return { newBalance, refId, notificationTitle };
     })();
 
+    emitUserNotification(req.app, req.user!.id, updated.notificationTitle);
     res.json({
       balance: updated.newBalance,
       referenceId: updated.refId,

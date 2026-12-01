@@ -3,7 +3,7 @@ export type UserRole = 'farmer' | 'buyer' | 'admin';
 export interface User {
   id: number;
   name: string;
-  email: string;
+  email: string | null;
   role: UserRole;
   mobile: string;
   location: string;
@@ -135,6 +135,6 @@ export interface EquipmentOrder {
   created_at: string;
   items: EquipmentOrderLineItem[];
   customer_name: string;
-  customer_email: string;
+  customer_email: string | null;
   customer_mobile: string;
 }

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { getDb } from '../db.ts';
 import {
   authenticate,
@@ -9,12 +9,62 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { awardFarmerPoints } from '../services/rewards.ts';
+import { createNotification } from '../services/notifications.ts';
 import { SCHEDULED_LANGUAGES } from '../services/agribot.ts';
+import {
+  normalizePhoneNumber,
+  OtpServiceError,
+  sendRegistrationOtp,
+  verifyRegistrationOtp,
+} from '../services/twilioVerify.ts';
 
 const router = Router();
 
+function findUserByMobile(db: ReturnType<typeof getDb>, mobile: string): unknown {
+  const indianLocalNumber = mobile.startsWith('+91') ? mobile.slice(3) : mobile;
+  return db
+    .prepare('SELECT id FROM users WHERE mobile = ? OR mobile = ?')
+    .get(mobile, indianLocalNumber);
+}
+
+router.post('/register/otp', rateLimit(5, 10 * 60_000), (req, res, next) => {
+  sendOtp(req, res, next).catch(next);
+});
+
+async function sendOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const mobile = normalizePhoneNumber(req.body?.mobile);
+  if (!mobile) {
+    res.status(400).json({ error: 'Enter a valid mobile number. Use 10 digits for an Indian number or E.164 format.' });
+    return;
+  }
+
+  const existing = findUserByMobile(getDb(), mobile);
+  if (existing) {
+    res.status(409).json({ error: 'An account with this mobile number already exists.' });
+    return;
+  }
+
+  try {
+    const developmentOtp = await sendRegistrationOtp(mobile);
+    res.json({
+      message: 'A verification code has been sent to your mobile number.',
+      ...(developmentOtp ? { developmentOtp } : {}),
+    });
+  } catch (error) {
+    if (error instanceof OtpServiceError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+}
+
 // Register (Farmers register strictly free; Buyers get prepaid sandbox wallet)
-router.post('/register', rateLimit(20, 60_000), (req, res) => {
+router.post('/register', rateLimit(20, 60_000), (req, res, next) => {
+  registerUser(req, res).catch(next);
+});
+
+async function registerUser(req: Request, res: Response): Promise<void> {
   const db = getDb();
   const {
     name,
@@ -22,6 +72,7 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
     password,
     role,
     mobile,
+    otp,
     location,
     district = 'Shivamogga',
     state = 'Karnataka',
@@ -37,8 +88,18 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
     gst_number = '',
   } = req.body || {};
 
-  if (!name || !email || !password || !role || !mobile || !location) {
-    res.status(400).json({ error: 'Name, email, password, role, mobile, and location are required.' });
+  if (!name || !password || !role || !mobile || !location) {
+    res.status(400).json({ error: 'Name, password, role, mobile, and location are required.' });
+    return;
+  }
+
+  const normalizedMobile = normalizePhoneNumber(mobile);
+  if (!normalizedMobile) {
+    res.status(400).json({ error: 'Enter a valid mobile number. Use 10 digits for an Indian number or E.164 format.' });
+    return;
+  }
+  if (typeof otp !== 'string' || !/^\d{4,10}$/.test(otp)) {
+    res.status(400).json({ error: 'Enter the verification code sent to your mobile number.' });
     return;
   }
 
@@ -47,15 +108,37 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
     return;
   }
 
-  if (String(password).length < 6) {
-    res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  if (String(password).length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters.' });
     return;
   }
 
-  const normalizedEmail = String(email).trim().toLowerCase();
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
-  if (existing) {
-    res.status(409).json({ error: 'An account with this email already exists.' });
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    res.status(400).json({ error: 'Enter a valid email address or leave it blank.' });
+    return;
+  }
+
+  if (normalizedEmail) {
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+    if (existing) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+  }
+
+  const existingMobile = findUserByMobile(db, normalizedMobile);
+  if (existingMobile) {
+    res.status(409).json({ error: 'An account with this mobile number already exists.' });
+    return;
+  }
+
+  // Keep the legacy NOT NULL email column while exposing email-less accounts as null.
+  const accountEmail =
+    normalizedEmail || `${normalizedMobile.replace(/\D/g, '')}@mobile.agriconnect.invalid`;
+  const isMobileVerified = await verifyRegistrationOtp(normalizedMobile, otp);
+  if (!isMobileVerified) {
+    res.status(400).json({ error: 'The verification code is invalid or expired.' });
     return;
   }
 
@@ -71,10 +154,10 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
         )
         .run(
           String(name).trim(),
-          normalizedEmail,
+          accountEmail,
           passwordHash,
           role,
-          String(mobile).trim(),
+          normalizedMobile,
           String(location).trim(),
           String(district).trim(),
           String(state).trim(),
@@ -108,6 +191,12 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
         `INSERT INTO wallet_transactions (wallet_id, user_id, type, amount, reference_id, description, status, balance_after)
          VALUES (?, ?, 'deposit', 50000, ?, 'Welcome demonstration wallet credit (Simulated)', 'completed', 50000)`
       ).run(walletId, userId, `WELCOME-${userId}`);
+      createNotification(db, {
+        userId,
+        title: 'Welcome wallet credit: ₹50,000',
+        message: '₹50,000 demonstration funds have been added to your prepaid wallet.',
+        type: 'wallet',
+      });
     }
 
     return userId;
@@ -115,12 +204,17 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
 
   const userId = createTx();
   const user = db
-    .prepare('SELECT id, name, email, role, mobile, location, district, state, preferred_language, is_verified FROM users WHERE id = ?')
+    .prepare(
+      `SELECT id, name,
+              CASE WHEN email LIKE '%@mobile.agriconnect.invalid' THEN NULL ELSE email END AS email,
+              role, mobile, location, district, state, preferred_language, is_verified
+       FROM users WHERE id = ?`
+    )
     .get(userId) as any;
 
   const token = signToken({
     id: user.id,
-    email: user.email,
+    email: user.email ?? '',
     name: user.name,
     role: user.role,
     preferred_language: user.preferred_language,
@@ -131,28 +225,35 @@ router.post('/register', rateLimit(20, 60_000), (req, res) => {
     user,
     message:
       role === 'farmer'
-        ? 'Free farmer account created! You earned welcome reward points.'
-        : 'Buyer account created with a ₹50,000 simulated prepaid wallet.',
+        ? 'Mobile verified. Free farmer account created! You earned welcome reward points.'
+        : 'Mobile verified. Buyer account created with a ₹50,000 simulated prepaid wallet.',
   });
-});
+}
 
 // Login
 router.post('/login', rateLimit(30, 60_000), (req, res) => {
   const db = getDb();
-  const { email, password } = req.body || {};
+  const { password } = req.body || {};
+  const identifier = String(req.body?.identifier ?? req.body?.email ?? '').trim();
 
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' });
+  if (!identifier || !password) {
+    res.status(400).json({ error: 'Email or mobile number and password are required.' });
     return;
   }
 
-  const normalizedEmail = String(email).trim().toLowerCase();
-  const row = db
-    .prepare('SELECT * FROM users WHERE email = ?')
-    .get(normalizedEmail) as any;
+  const row = identifier.includes('@')
+    ? (db.prepare('SELECT * FROM users WHERE email = ?').get(identifier.toLowerCase()) as any)
+    : (() => {
+        const mobile = normalizePhoneNumber(identifier);
+        if (!mobile) return undefined;
+        const localNumber = mobile.startsWith('+91') ? mobile.slice(3) : mobile;
+        return db
+          .prepare('SELECT * FROM users WHERE mobile = ? OR mobile = ?')
+          .get(mobile, localNumber) as any;
+      })();
 
   if (!row || !verifyPassword(String(password), row.password_hash)) {
-    res.status(401).json({ error: 'Invalid email or password.' });
+    res.status(401).json({ error: 'Invalid email/mobile number or password.' });
     return;
   }
 
@@ -170,6 +271,9 @@ router.post('/login', rateLimit(30, 60_000), (req, res) => {
   });
 
   const { password_hash: _, ...safeUser } = row;
+  if (String(safeUser.email).endsWith('@mobile.agriconnect.invalid')) {
+    safeUser.email = null;
+  }
   res.json({ token, user: safeUser });
 });
 
@@ -178,7 +282,9 @@ router.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const user = db
     .prepare(
-      `SELECT id, name, email, role, mobile, location, district, state, latitude, longitude, preferred_language, is_verified, created_at
+      `SELECT id, name,
+              CASE WHEN email LIKE '%@mobile.agriconnect.invalid' THEN NULL ELSE email END AS email,
+              role, mobile, location, district, state, latitude, longitude, preferred_language, is_verified, created_at
        FROM users WHERE id = ?`
     )
     .get(req.user!.id) as any;
@@ -237,7 +343,12 @@ router.put('/profile', authenticate, (req: AuthenticatedRequest, res) => {
   }
 
   const updated = db
-    .prepare('SELECT id, name, email, role, mobile, location, district, state, preferred_language, is_verified FROM users WHERE id = ?')
+    .prepare(
+      `SELECT id, name,
+              CASE WHEN email LIKE '%@mobile.agriconnect.invalid' THEN NULL ELSE email END AS email,
+              role, mobile, location, district, state, preferred_language, is_verified
+       FROM users WHERE id = ?`
+    )
     .get(req.user!.id);
   res.json({ user: updated });
 });
